@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trip — {{ destination }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <style>
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    @keyframes slideInLeft {
+      from {
+        opacity: 0;
+        transform: translateX(-50px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+    @keyframes slideInRight {
+      from {
+        opacity: 0;
+        transform: translateX(50px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+    @keyframes bounce {
+      0%, 20%, 53%, 80%, 100% {
+        transform: translate3d(0,0,0);
+      }
+      40%, 43% {
+        transform: translate3d(0, -30px, 0);
+      }
+      70% {
+        transform: translate3d(0, -15px, 0);
+      }
+      90% {
+        transform: translate3d(0, -4px, 0);
+      }
+    }
+    @keyframes gradientShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .animate-fadeInUp {
+      animation: fadeInUp 0.6s ease-out;
+    }
+    .animate-slideInLeft {
+      animation: slideInLeft 0.5s ease-out;
+    }
+    .animate-slideInRight {
+      animation: slideInRight 0.5s ease-out;
+    }
+    .animate-bounce {
+      animation: bounce 1s;
+    }
+    .gradient-bg {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    .glass-effect {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .hover-lift {
+      transition: all 0.3s ease;
+    }
+    .hover-lift:hover {
+      transform: translateY(-8px);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      transition: all 0.3s ease;
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+    }
+    .btn-secondary {
+      background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+      transition: all 0.3s ease;
+    }
+    .btn-secondary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(240, 147, 251, 0.4);
+    }
+    .slot-card {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      background-size: 200% 200%;
+      animation: gradientShift 4s ease infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen gradient-bg">
+  <div class="min-h-screen p-6">
+    <!-- Header -->
+    <div class="max-w-7xl mx-auto">
+      <div class="glass-effect rounded-2xl shadow-2xl p-6 mb-8 animate-fadeInUp">
+        <div class="flex flex-col md:flex-row items-center justify-between">
+          <div class="text-center md:text-left mb-4 md:mb-0">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800 mb-2">
+              <i class="fas fa-plane-departure mr-3 text-blue-600"></i>
+              Trip to {{ destination }}
+            </h1>
+            <p class="text-gray-600">Your AI-crafted adventure awaits</p>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <a href="/" class="btn-secondary text-white px-6 py-3 rounded-xl font-semibold hover-lift">
+              <i class="fas fa-plus mr-2"></i>New Plan
+            </a>
+            <a href="/api/export-pdf/{{ trip_id }}" class="btn-primary text-white px-6 py-3 rounded-xl font-semibold hover-lift">
+              <i class="fas fa-download mr-2"></i>Export PDF
+            </a>
+            <a href="/trip/{{ trip_id }}/suggest" class="bg-emerald-500 hover:bg-emerald-600 text-white px-6 py-3 rounded-xl font-semibold hover-lift transition-all duration-300">
+              <i class="fas fa-lightbulb mr-2"></i>What's Next?
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Suggestions -->
+      {% if suggestions %}
+        <div class="glass-effect rounded-2xl shadow-2xl p-6 mb-8 animate-slideInLeft">
+          <h2 class="text-2xl font-bold text-gray-800 mb-4">
+            <i class="fas fa-lightbulb mr-2 text-yellow-500"></i>Suggestions
+          </h2>
+          <div class="grid md:grid-cols-3 gap-4">
+            {% for s in suggestions %}
+              <div class="bg-gradient-to-br from-yellow-400 to-orange-500 p-4 rounded-xl text-white hover-lift">
+                <h3 class="font-bold mb-2">{{ s.title }}</h3>
+                <p class="text-sm">{{ s.description }}</p>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Itinerary Days -->
+      {% for day in itinerary.days %}
+        <div class="glass-effect rounded-2xl shadow-2xl p-6 mb-8 animate-fadeInUp" style="animation-delay: {{ loop.index0 * 0.1 }}s;">
+          <div class="flex flex-col md:flex-row items-center justify-between mb-6">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 md:mb-0">
+              <i class="fas fa-calendar-day mr-3 text-blue-600"></i>
+              {{ day.date }} — {{ day.summary }}
+            </h2>
+            <form method="POST" action="/trip/{{ trip_id }}/regenerate" class="animate-slideInRight">
+              <input type="hidden" name="dayIndex" value="{{ loop.index0 }}" />
+              <button class="btn-primary text-white px-6 py-3 rounded-xl font-semibold hover-lift">
+                <i class="fas fa-sync-alt mr-2"></i>Regenerate Day
+              </button>
+            </form>
+          </div>
+
+          <!-- Activity Slots -->
+          <div class="grid md:grid-cols-3 gap-6">
+            {% for slot in ['morning','afternoon','evening'] %}
+              {% set activity = day[slot] %}
+              <div class="slot-card rounded-xl p-6 text-white hover-lift">
+                <div class="flex items-center justify-between mb-4">
+                  <h3 class="font-bold text-lg uppercase">
+                    <i class="fas fa-sun mr-2" style="{% if slot == 'afternoon' %}color: #fbbf24{% elif slot == 'evening' %}color: #8b5cf6{% endif %}"></i>
+                    {{ slot }}
+                  </h3>
+                  <form method="POST" action="/trip/{{ trip_id }}/swap" class="inline">
+                    <input type="hidden" name="dayIndex" value="{{ loop.parent.index0 }}" />
+                    <input type="hidden" name="slot" value="{{ slot }}" />
+                    <button class="bg-white/20 hover:bg-white/30 text-white px-3 py-1 rounded-lg text-sm font-semibold transition-all duration-300 hover:scale-105">
+                      <i class="fas fa-random mr-1"></i>Swap
+                    </button>
+                  </form>
+                </div>
+                
+                {% if activity %}
+                  {% if activity.imageUrl %}
+                    <div class="mb-4 rounded-lg overflow-hidden">
+                      <img src="{{ activity.imageUrl }}" alt="{{ activity.title }}" class="w-full h-48 object-cover hover:scale-105 transition-transform duration-300" />
+                    </div>
+                  {% endif %}
+                  <div class="space-y-3">
+                    <h4 class="font-bold text-xl">{{ activity.title }}</h4>
+                    <p class="text-white/90">{{ activity.description }}</p>
+                    {% if activity.locationName %}
+                      <div class="flex items-center">
+                        <i class="fas fa-map-marker-alt mr-2"></i>
+                        <span class="font-semibold">{{ activity.locationName }}</span>
+                      </div>
+                    {% endif %}
+                    {% if activity.costEstimate %}
+                      <div class="flex items-center">
+                        <i class="fas fa-dollar-sign mr-2"></i>
+                        <span class="font-semibold">{{ activity.costEstimate }}</span>
+                      </div>
+                    {% endif %}
+                    {% if activity.tips %}
+                      <div class="bg-white/20 p-3 rounded-lg">
+                        <i class="fas fa-lightbulb mr-2"></i>
+                        <span class="text-sm">{{ activity.tips }}</span>
+                      </div>
+                    {% endif %}
+                    {% if activity.lat and activity.lng %}
+                      <a class="inline-block bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg font-semibold transition-all duration-300 hover:scale-105" 
+                         target="_blank" 
+                         href="https://www.google.com/maps?q={{ activity.lat }},{{ activity.lng }}">
+                        <i class="fas fa-external-link-alt mr-2"></i>Open in Maps
+                      </a>
+                    {% endif %}
+                  </div>
+                {% else %}
+                  <div class="text-center py-8">
+                    <i class="fas fa-plus-circle text-4xl mb-2 opacity-50"></i>
+                    <p class="text-white/70">No activity planned</p>
+                  </div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+
+          <!-- Food Section -->
+          {% if day.food and day.food.mustTryDishes %}
+            <div class="mt-8 p-6 bg-gradient-to-r from-orange-400 to-pink-500 rounded-xl text-white">
+              <h3 class="text-xl font-bold mb-4">
+                <i class="fas fa-utensils mr-2"></i>Must-Try Dishes
+              </h3>
+              <div class="grid md:grid-cols-2 gap-4">
+                {% for d in day.food.mustTryDishes %}
+                  <div class="bg-white/20 p-4 rounded-lg hover-lift">
+                    <h4 class="font-bold text-lg">{{ d.name }}</h4>
+                    <p class="text-white/90">{{ d.description }}</p>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <script>
+    // Add click animations
+    document.querySelectorAll('button, a').forEach(button => {
+      button.addEventListener('click', function(e) {
+        this.classList.add('animate-bounce');
+        setTimeout(() => {
+          this.classList.remove('animate-bounce');
+        }, 1000);
+      });
+    });
+
+    // Add scroll animations
+    const observerOptions = {
+      threshold: 0.1,
+      rootMargin: '0px 0px -50px 0px'
+    };
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.style.opacity = '1';
+          entry.target.style.transform = 'translateY(0)';
+        }
+      });
+    }, observerOptions);
+
+    document.querySelectorAll('.glass-effect').forEach(el => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(30px)';
+      el.style.transition = 'all 0.6s ease-out';
+      observer.observe(el);
+    });
+  </script>
+</body>
+</html> 
