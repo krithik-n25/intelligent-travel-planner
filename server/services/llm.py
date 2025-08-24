@@ -1,46 +1,57 @@
 import json
-import os
 from typing import List, Optional
 from datetime import datetime, timedelta
 
-# Try to import OpenAI, but don't fail if it's not available
+import config
+from utils.prompts import build_itinerary_prompt, build_swap_prompt
+
+# Try to import OpenAI, but handle the case where it's not installed
 try:
-    from openai import OpenAI
+    from openai import OpenAI, APIError
     OPENAI_AVAILABLE = True
 except ImportError:
     OPENAI_AVAILABLE = False
 
-from utils.prompts import build_itinerary_prompt, build_swap_prompt
+
+class LLMError(Exception):
+    """Custom exception for LLM-related errors."""
+    pass
 
 
-def _client() -> Optional[object]:
+def _client() -> OpenAI:
+    """Initializes and returns the OpenAI client, raising an error if not configured."""
     if not OPENAI_AVAILABLE:
-        return None
-    api_key = os.environ.get("OPENAI_API_KEY")
-    if not api_key or api_key == "your_openai_api_key_here":
-        return None
+        raise LLMError("OpenAI library not found. Please install it with 'pip install openai'.")
+
+    api_key = config.OPENAI_API_KEY
+    if not api_key or "sk-" not in api_key:
+        raise LLMError("OpenAI API key is not configured. Please set it in config.py or as an environment variable.")
+
     try:
         return OpenAI(api_key=api_key)
-    except Exception:
-        return None
+    except Exception as e:
+        raise LLMError(f"Failed to initialize OpenAI client: {e}")
 
 
 def _call_model(prompt: str) -> Optional[str]:
-    client = _client()
-    if not client:
-        return None
+    """Calls the OpenAI model and returns the response content, or None on failure."""
     try:
+        client = _client()
         completion = client.chat.completions.create(
-            model=os.environ.get("OPENAI_MODEL", "gpt-4o-mini"),
+            model=config.OPENAI_MODEL,
             messages=[
-                {"role": "system", "content": "You are a travel-planning expert that outputs strict JSON only."},
+                {"role": "system", "content": "You are a travel-planning expert that outputs strict JSON only, adhering to the provided schema."},
                 {"role": "user", "content": prompt},
             ],
             temperature=0.7,
             response_format={"type": "json_object"},
         )
         return completion.choices[0].message.content
-    except Exception:
+    except APIError as e:
+        print(f"OpenAI API error: {e}")
+        return None
+    except Exception as e:
+        print(f"An unexpected error occurred in _call_model: {e}")
         return None
 
 
@@ -74,24 +85,51 @@ def _fallback_activity(title: str, location: str):
 
 
 def _fallback_itinerary(destination: str, start_date: str, end_date: str, budget: Optional[str], interests: List[str], mood: Optional[str]):
-    print(f"Creating fallback itinerary for {destination} from {start_date} to {end_date}")
+    """
+    Creates a personalized, dynamic fallback itinerary based on user interests.
+    This provides a better experience when the LLM is unavailable.
+    """
+    print(f"Creating dynamic fallback itinerary for {destination}")
+
+    # Define fallback activities based on interests
+    interest_activities = {
+        "History": ["Historical walking tour", "Visit a local museum", "Explore ancient ruins"],
+        "Nature": ["Hike in a nearby park", "Visit a botanical garden", "Walk along the waterfront"],
+        "Nightlife": ["Explore the bar scene", "Listen to live music", "Go to a dance club"],
+        "Food": ["Take a cooking class", "Go on a food tour", "Visit a farmers' market"],
+        "Art": ["Visit an art gallery", "Explore street art", "See a local play"],
+        "Shopping": ["Explore local boutiques", "Visit a famous market", "Walk down a main shopping street"],
+    }
+    default_activities = ["Explore a hidden neighborhood", "Visit a local landmark", "Enjoy a scenic view"]
+
+    # Select activities based on user's interests
+    activities = []
+    if interests:
+        for interest in interests:
+            if interest in interest_activities:
+                activities.extend(interest_activities[interest])
+
+    # Ensure there are always at least 3 activities
+    if len(activities) < 3:
+        activities.extend(default_activities)
+
     days = []
     date_range = _dates_range(start_date, end_date)
-    print(f"Date range: {date_range}")
     
-    for d in date_range:
+    for i, d in enumerate(date_range):
         day_data = {
             "date": d,
-            "summary": f"A {mood or 'balanced'} day in {destination}",
-            "morning": _fallback_activity("Hidden neighborhood walk", destination),
-            "afternoon": _fallback_activity("Local market visit", destination),
-            "evening": _fallback_activity("Small bistro tasting", destination),
-            "food": {"mustTryDishes": [{"name": "Signature dish", "description": "A beloved local specialty.", "region": destination, "imageUrl": ""}]},
+            "summary": f"A {mood or 'balanced'} day exploring the best of {destination}",
+            "morning": _fallback_activity(activities[i % len(activities)], destination),
+            "afternoon": _fallback_activity(activities[(i + 1) % len(activities)], destination),
+            "evening": _fallback_activity(activities[(i + 2) % len(activities)], destination),
+            "food": {
+                "mustTryDishes": [{"name": "Local specialty", "description": "A must-try dish from this region.", "region": destination, "imageUrl": ""}]
+            },
         }
         days.append(day_data)
-        print(f"Added day {d}")
-    
-    result = {
+
+    return {
         "destination": destination,
         "startDate": start_date,
         "endDate": end_date,
@@ -99,11 +137,9 @@ def _fallback_itinerary(destination: str, start_date: str, end_date: str, budget
         "interests": interests,
         "mood": mood or "Relaxing",
         "totalEstimatedCost": "Varies",
-        "tips": ["Carry a transit card", "Book tickets ahead for popular spots"],
+        "tips": ["Check public transport schedules", "Stay hydrated", "Wear comfortable shoes"],
         "days": days,
     }
-    print(f"Fallback itinerary created with {len(days)} days")
-    return result
 
 
 def generate_itinerary(
@@ -117,35 +153,33 @@ def generate_itinerary(
     focus_slot: Optional[str] = None,
 ):
     try:
-        prompt = build_swap_prompt(destination, start_date, end_date, budget, interests, mood, focus_slot) if focus_slot else build_itinerary_prompt(destination, start_date, end_date, budget, interests, mood, force_single_day)
-        raw = _call_model(prompt)
-        if raw is None:
-            # Local fallback JSON
-            print(f"Using fallback itinerary for {destination}")
-            data = _fallback_itinerary(destination, start_date, end_date, budget, interests, mood)
-            if focus_slot:
-                # If swapping, only one day and focus slot replaced; keep others simple
-                single_day = data["days"][0]
-                data = {**data, "days": [single_day]}
-            return data
+        # Determine which prompt to use
+        if focus_slot:
+            prompt = build_swap_prompt(destination, start_date, budget, interests, mood, focus_slot)
+        else:
+            prompt = build_itinerary_prompt(destination, start_date, end_date, budget, interests, mood, force_single_day)
+
+        # Call the model
+        raw_response = _call_model(prompt)
+
+        # If the model fails, use the fallback
+        if raw_response is None:
+            print(f"LLM call failed, using fallback itinerary for {destination}")
+            return _fallback_itinerary(destination, start_date, end_date, budget, interests, mood)
+
+        # Parse the JSON response
         try:
-            data = json.loads(raw)
+            data = json.loads(raw_response)
             return data
-        except Exception as e:
-            print(f"JSON parsing error: {e}")
-            start_idx = raw.find("{")
-            end_idx = raw.rfind("}")
-            if start_idx != -1 and end_idx != -1:
-                try:
-                    data = json.loads(raw[start_idx:end_idx + 1])
-                    return data
-                except:
-                    pass
-            # final fallback
-            print(f"Using final fallback for {destination}")
-            data = _fallback_itinerary(destination, start_date, end_date, budget, interests, mood)
-            return data
+        except json.JSONDecodeError:
+            print("Failed to parse JSON from LLM response, using fallback.")
+            return _fallback_itinerary(destination, start_date, end_date, budget, interests, mood)
+
+    except LLMError as e:
+        # This catches configuration errors (e.g., missing API key)
+        print(f"LLM configuration error: {e}")
+        return _fallback_itinerary(destination, start_date, end_date, budget, interests, mood)
     except Exception as e:
-        print(f"Error in generate_itinerary: {e}")
-        # Return fallback if everything fails
+        # This catches other unexpected errors
+        print(f"An unexpected error occurred in generate_itinerary: {e}")
         return _fallback_itinerary(destination, start_date, end_date, budget, interests, mood) 

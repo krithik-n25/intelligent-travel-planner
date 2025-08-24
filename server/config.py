@@ -1,23 +1,21 @@
 import os
 
-# You can set your API keys here directly
-# Replace the empty strings with your actual API keys
+# --- API Configuration ---
+# It's recommended to set these as environment variables.
+# If you want to set them directly, replace the os.environ.get(...) call with your key.
+# Example: OPENAI_API_KEY = "sk-..."
 
 # OpenAI Configuration
-OPENAI_API_KEY = ""  # Replace with your OpenAI API key (starts with sk-)
-OPENAI_MODEL = "gpt-4o-mini"
+# To get a key, visit https://platform.openai.com/api-keys
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
+OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
 
 # Optional APIs
-PEXELS_API_KEY = ""  # Replace with your Pexels API key
-OPENWEATHER_API_KEY = ""  # Replace with your OpenWeather API key
+# To get a key, visit https://www.pexels.com/api/
+PEXELS_API_KEY = os.environ.get("PEXELS_API_KEY", "")
+# To get a key, visit https://openweathermap.org/api
+OPENWEATHER_API_KEY = os.environ.get("OPENWEATHER_API_KEY", "")
 
-# Server Configuration
-PORT = 5001
 
-# Set environment variables if keys are provided
-if OPENAI_API_KEY:
-    os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
-if PEXELS_API_KEY:
-    os.environ["PEXELS_API_KEY"] = PEXELS_API_KEY
-if OPENWEATHER_API_KEY:
-    os.environ["OPENWEATHER_API_KEY"] = OPENWEATHER_API_KEY 
+# --- Server Configuration ---
+PORT = int(os.environ.get("PORT", 5001))
